@@ -1,0 +1,465 @@
+import React, { useState, useMemo } from 'react';
+import { Calculator, AlertTriangle, TrendingDown, CheckCircle, XCircle, FileText, Info, Building, Database, ArrowRight, BookOpen, Clock } from 'lucide-react';
+
+// --- Composants UI ---
+
+const Card = ({ children, className = "" }) => (
+  <div className={`bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden ${className}`}>
+    {children}
+  </div>
+);
+
+const Badge = ({ eligible }) => (
+  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+    eligible 
+      ? "bg-green-100 text-green-800 border border-green-200" 
+      : "bg-red-100 text-red-800 border border-red-200"
+  }`}>
+    {eligible ? <CheckCircle className="w-3 h-3 mr-1" /> : <XCircle className="w-3 h-3 mr-1" />}
+    {eligible ? "Éligible 2026" : "Exclu 2026"}
+  </span>
+);
+
+// --- Données du Rapport ---
+
+const EXPENSE_DATA = [
+  { id: 1, label: "Gros travaux (Rénovation lourde)", account: "2313", type: "Investissement", eligible: true, note: "Inchangé" },
+  { id: 2, label: "Construction neuve", account: "2313", type: "Investissement", eligible: true, note: "Inchangé" },
+  { id: 3, label: "Entretien Bâtiments (Peinture, sols...)", account: "615221", type: "Fonctionnement", eligible: false, note: "Perte d'éligibilité (LFI 2025)" },
+  { id: 4, label: "Entretien Voirie (Nids de poule, marquage)", account: "615231", type: "Fonctionnement", eligible: false, note: "Impact fort départements/communes rurales" },
+  { id: 5, label: "Licence Logiciel (Achat perpétuel)", account: "2051", type: "Investissement", eligible: true, note: "Inchangé" },
+  { id: 6, label: "Abonnement Cloud / SaaS", account: "65811", type: "Fonctionnement", eligible: false, note: "Fin de la dérogation numérisation" },
+  { id: 7, label: "Aménagement de terrains (Jeux, Parcs)", account: "211/212", type: "Investissement", eligible: true, note: "Maintenu" },
+  { id: 8, label: "Entretien des Réseaux (Eau/Assainissement)", account: "61523", type: "Fonctionnement", eligible: false, note: "Risque de vétusté accrue" },
+];
+
+const OLD_RATE = 16.404;
+const NEW_RATE = 14.85;
+
+export default function FCTVA2026Dashboard() {
+  const [activeTab, setActiveTab] = useState('context');
+  
+  // États du simulateur
+  const [investmentVolume, setInvestmentVolume] = useState(1000000);
+  const [maintenanceShare, setMaintenanceShare] = useState(20); // % de dépenses qui sont de l'entretien/fonctionnement
+
+  // Calculs du simulateur
+  const calculations = useMemo(() => {
+    const maintenanceAmount = investmentVolume * (maintenanceShare / 100);
+    const hardInvestmentAmount = investmentVolume - maintenanceAmount;
+
+    // Avant 2025 (Tout était éligible ou presque grâce aux dérogations, taux 16.404%)
+    // Hypothèse simplificatrice : on considère que la part "maintenance" était éligible avant réforme
+    const fctvaOld = investmentVolume * (OLD_RATE / 100);
+
+    // Après 2025 (Taux 14.85% + Exclusion Maintenance)
+    const fctvaNew = hardInvestmentAmount * (NEW_RATE / 100);
+
+    const loss = fctvaOld - fctvaNew;
+    const lossPercentage = (loss / fctvaOld) * 100;
+
+    return { fctvaOld, fctvaNew, loss, lossPercentage, maintenanceAmount };
+  }, [investmentVolume, maintenanceShare]);
+
+  // État de recherche
+  const [searchTerm, setSearchTerm] = useState("");
+  const filteredExpenses = EXPENSE_DATA.filter(item => 
+    item.label.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    item.account.includes(searchTerm)
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 pb-12">
+      {/* Header */}
+      <header className="bg-blue-900 text-white shadow-lg sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold flex items-center gap-2">
+                <TrendingDown className="text-red-400" />
+                Réforme FCTVA 2026
+              </h1>
+              <p className="text-blue-200 text-sm mt-1">Analyse d'impact & Outils décisionnels pour les collectivités</p>
+            </div>
+            <nav className="flex bg-blue-800 p-1 rounded-lg overflow-x-auto">
+              <button 
+                onClick={() => setActiveTab('context')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'context' ? 'bg-white text-blue-900 shadow' : 'text-blue-200 hover:text-white'}`}
+              >
+                Contexte & Mesures
+              </button>
+              <button 
+                onClick={() => setActiveTab('simulator')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'simulator' ? 'bg-white text-blue-900 shadow' : 'text-blue-200 hover:text-white'}`}
+              >
+                Simulateur
+              </button>
+              <button 
+                onClick={() => setActiveTab('matrix')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'matrix' ? 'bg-white text-blue-900 shadow' : 'text-blue-200 hover:text-white'}`}
+              >
+                Éligibilité
+              </button>
+              <button 
+                onClick={() => setActiveTab('strategy')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${activeTab === 'strategy' ? 'bg-white text-blue-900 shadow' : 'text-blue-200 hover:text-white'}`}
+              >
+                Stratégie & Risques
+              </button>
+            </nav>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        {/* --- ONGLET CONTEXTE --- */}
+        {activeTab === 'context' && (
+          <div className="space-y-8 animate-in fade-in duration-500">
+            <div className="text-center max-w-3xl mx-auto mb-8">
+              <h2 className="text-3xl font-extrabold text-slate-900 mb-4">Comprendre la Réforme Structurelle</h2>
+              <p className="text-lg text-slate-600">
+                La LFI 2025 et le PLF 2026 imposent une mutation profonde du financement des investissements locaux. Voici les 3 piliers qui impactent vos budgets dès le 1er janvier 2025.
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-6">
+              <Card className="p-6 border-t-4 border-t-blue-500 hover:shadow-md transition-shadow">
+                <div className="h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center mb-4 text-blue-600">
+                  <TrendingDown size={24} />
+                </div>
+                <h3 className="text-xl font-bold text-slate-800 mb-2">1. Baisse du Taux</h3>
+                <div className="text-3xl font-bold text-slate-900 mb-1">14,85 %</div>
+                <div className="text-sm text-slate-400 line-through mb-4">au lieu de 16,404 %</div>
+                <p className="text-slate-600 text-sm">
+                  Pour toutes les dépenses engagées à compter du <strong>01/01/2025</strong>. 
+                  Une perte sèche immédiate de recettes sur tous les projets d'investissement, sans distinction de nature ou de territoire.
+                </p>
+              </Card>
+
+              <Card className="p-6 border-t-4 border-t-amber-500 hover:shadow-md transition-shadow">
+                <div className="h-12 w-12 bg-amber-100 rounded-full flex items-center justify-center mb-4 text-amber-600">
+                  <FileText size={24} />
+                </div>
+                <h3 className="text-xl font-bold text-slate-800 mb-2">2. Réduction de l'Assiette</h3>
+                <div className="text-lg font-bold text-slate-900 mb-4">Fin des dérogations</div>
+                <p className="text-slate-600 text-sm mb-2">
+                  Le "recentrage" exclut définitivement les dépenses de fonctionnement qui bénéficiaient d'une tolérance :
+                </p>
+                <ul className="text-sm text-slate-600 space-y-1 list-disc list-inside">
+                  <li>Entretien des bâtiments publics</li>
+                  <li>Entretien de la voirie & réseaux</li>
+                  <li>Solutions numériques Cloud/SaaS</li>
+                </ul>
+              </Card>
+
+              <Card className="p-6 border-t-4 border-t-red-500 hover:shadow-md transition-shadow">
+                <div className="h-12 w-12 bg-red-100 rounded-full flex items-center justify-center mb-4 text-red-600">
+                  <Clock size={24} />
+                </div>
+                <h3 className="text-xl font-bold text-slate-800 mb-2">3. Choc de Trésorerie</h3>
+                <div className="text-lg font-bold text-slate-900 mb-4">Fin du Régime N (EPCI)</div>
+                <p className="text-slate-600 text-sm">
+                  Le PLF 2026 prévoit la suppression du versement contemporain pour les intercommunalités.
+                  <br/><br/>
+                  <strong>Conséquence :</strong> Une "année blanche" de trésorerie en 2026 (aucune recette perçue sur les dépenses 2026 avant 2027).
+                </p>
+              </Card>
+            </div>
+
+            <div className="bg-slate-800 text-white rounded-xl p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
+              <div className="flex-1">
+                <h3 className="text-2xl font-bold mb-2">Quel impact pour votre collectivité ?</h3>
+                <p className="text-slate-300">
+                  Utilisez notre simulateur pour chiffrer la perte nette de recettes en fonction de votre volume d'investissement et de la part de maintenance dans votre budget.
+                </p>
+              </div>
+              <button 
+                onClick={() => setActiveTab('simulator')}
+                className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded-lg transition-colors flex items-center gap-2 whitespace-nowrap"
+              >
+                Lancer la Simulation <ArrowRight size={20} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* --- ONGLET SIMULATEUR --- */}
+        {activeTab === 'simulator' && (
+          <div className="grid lg:grid-cols-12 gap-8 animate-in slide-in-from-right duration-300">
+            {/* Panneau de configuration */}
+            <div className="lg:col-span-4 space-y-6">
+              <Card className="p-6 h-full">
+                <div className="flex items-center gap-2 mb-6">
+                  <Calculator className="text-blue-600" />
+                  <h2 className="text-lg font-bold text-slate-800">Paramètres de Simulation</h2>
+                </div>
+
+                <div className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                      Volume d'investissement TTC éligible (Base 2024)
+                    </label>
+                    <div className="relative rounded-md shadow-sm">
+                      <input
+                        type="number"
+                        value={investmentVolume}
+                        onChange={(e) => setInvestmentVolume(Number(e.target.value))}
+                        className="block w-full rounded-md border-slate-300 pl-3 pr-12 py-3 focus:border-blue-500 focus:ring-blue-500 sm:text-sm border"
+                      />
+                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                        <span className="text-slate-500 sm:text-sm">€</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-2">
+                      Part estimée "Entretien & Cloud" (%)
+                      <span className="block text-xs text-slate-500 font-normal mt-1">
+                        Dépenses exclues de l'assiette en 2025 (Comptes 615, 65811...)
+                      </span>
+                    </label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={maintenanceShare}
+                      onChange={(e) => setMaintenanceShare(Number(e.target.value))}
+                      className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer"
+                    />
+                    <div className="flex justify-between text-xs text-slate-500 mt-1">
+                      <span>0%</span>
+                      <span className="font-bold text-blue-600">{maintenanceShare}% ({new Intl.NumberFormat('fr-FR').format(calculations.maintenanceAmount)} €)</span>
+                      <span>100%</span>
+                    </div>
+                  </div>
+
+                  <div className="bg-blue-50 p-4 rounded-lg text-sm text-blue-800">
+                    <p><strong>Note :</strong> Ce simulateur compare le FCTVA théorique perçu sous l'ancien régime (Taux 16,404% + Assiette large) vs le nouveau régime (Taux 14,85% + Assiette restreinte).</p>
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            {/* Panneau de résultats */}
+            <div className="lg:col-span-8">
+              <Card className="p-6 h-full flex flex-col justify-center">
+                <h2 className="text-lg font-bold text-slate-800 mb-6">Impact Financier Estimé</h2>
+                
+                <div className="grid sm:grid-cols-2 gap-6 mb-8">
+                  <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
+                    <p className="text-sm font-medium text-slate-500 uppercase tracking-wide">Recette FCTVA (Réf. 2024)</p>
+                    <p className="text-3xl font-bold text-slate-700 mt-2">
+                      {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(calculations.fctvaOld)}
+                    </p>
+                    <div className="mt-2 text-xs text-slate-400">Taux : 16,404% | Assiette : 100%</div>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-xl border-2 border-blue-600 shadow-lg relative overflow-hidden">
+                    <div className="absolute top-0 right-0 bg-blue-600 text-white text-xs px-2 py-1 rounded-bl">Réforme 2025</div>
+                    <p className="text-sm font-medium text-slate-500 uppercase tracking-wide">Nouvelle Recette FCTVA</p>
+                    <p className="text-3xl font-bold text-blue-600 mt-2">
+                      {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(calculations.fctvaNew)}
+                    </p>
+                    <div className="mt-2 text-xs text-slate-500">Taux : 14,85% | Assiette : {(100 - maintenanceShare)}%</div>
+                  </div>
+                </div>
+
+                <div className="bg-red-50 rounded-xl p-6 border border-red-100">
+                  <div className="flex items-center justify-between flex-wrap gap-4">
+                    <div>
+                      <h3 className="text-lg font-bold text-red-800">Perte de Recette Nette</h3>
+                      <p className="text-red-600 text-sm">Manque à gagner sur votre budget d'investissement</p>
+                    </div>
+                    <div className="text-right">
+                      <span className="block text-4xl font-extrabold text-red-600">
+                        - {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(calculations.loss)}
+                      </span>
+                      <span className="block text-sm font-medium text-red-800 bg-red-200 px-2 py-1 rounded mt-1 inline-block">
+                        Soit -{calculations.lossPercentage.toFixed(1)}% de vos recettes attendues
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 text-center">
+                  <p className="text-sm text-slate-500 italic">
+                    Pour un projet de 10 M€, la perte représente environ {new Intl.NumberFormat('fr-FR').format(10000000 * (calculations.lossPercentage/100)/10000000 * 10000000)} € selon vos paramètres.
+                  </p>
+                </div>
+              </Card>
+            </div>
+          </div>
+        )}
+
+        {/* --- ONGLET ÉLIGIBILITÉ --- */}
+        {activeTab === 'matrix' && (
+          <div className="space-y-6 animate-in slide-in-from-right duration-300">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Matrice de Décision d'Éligibilité</h2>
+                <p className="text-slate-600">Vérifiez le statut de vos dépenses pour le budget 2026.</p>
+              </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Rechercher (ex: 615, cloud, voirie...)"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 pr-4 py-2 border border-slate-300 rounded-lg w-full md:w-64 focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+                <Database className="absolute left-3 top-2.5 text-slate-400 h-5 w-5" />
+              </div>
+            </div>
+
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Nature de la Dépense</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Compte M57/M4</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Type</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Statut 2026</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Note d'analyse</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-slate-200">
+                    {filteredExpenses.map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">{item.label}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 font-mono">{item.account}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{item.type}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <Badge eligible={item.eligible} />
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500">{item.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {filteredExpenses.length === 0 && (
+                <div className="p-8 text-center text-slate-500">
+                  Aucune dépense trouvée pour "{searchTerm}"
+                </div>
+              )}
+            </Card>
+
+            <div className="bg-blue-50 p-4 rounded-lg flex gap-3 items-start">
+              <Info className="text-blue-600 w-6 h-6 shrink-0" />
+              <div>
+                <h4 className="font-bold text-blue-900 text-sm">Le Conseil de l'Expert</h4>
+                <p className="text-sm text-blue-800 mt-1">
+                  L'automatisation du FCTVA via Hélios/Chorus ne pardonne pas les erreurs d'imputation. 
+                  Une dépense d'entretien qui augmente la valeur d'un bien (ex: isolation complète) doit être impérativement imputée en <strong>Investissement (Compte 23)</strong> pour être éligible. Une imputation en 615 entraîne une perte définitive.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* --- ONGLET STRATÉGIE --- */}
+        {activeTab === 'strategy' && (
+          <div className="grid md:grid-cols-2 gap-8 animate-in slide-in-from-right duration-300">
+            <div className="space-y-6">
+              <h2 className="text-xl font-bold text-slate-800">Le Choc de Trésorerie (EPCI)</h2>
+              <Card className="p-6 border-l-4 border-l-red-500">
+                <h3 className="font-bold text-lg mb-2 flex items-center gap-2">
+                  <AlertTriangle className="text-red-500" />
+                  Risque "Année Blanche"
+                </h3>
+                <p className="text-slate-600 text-sm mb-4">
+                  Le PLF 2026 prévoit la suppression du versement contemporain (Régime N) pour les EPCI au profit du régime N+1.
+                </p>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between text-sm p-3 bg-slate-100 rounded">
+                    <span className="font-semibold">2025</span>
+                    <span className="text-green-600">Perception FCTVA sur 2025 (Régime N)</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm p-3 bg-slate-100 rounded">
+                    <span className="font-semibold">2026</span>
+                    <span className="text-red-600 font-bold">AUCUNE RECETTE sur dépenses 2026</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm p-3 bg-slate-100 rounded">
+                    <span className="font-semibold">2027</span>
+                    <span className="text-blue-600">Perception FCTVA sur 2026 (Régime N+1)</span>
+                  </div>
+                </div>
+              </Card>
+
+              <h2 className="text-xl font-bold text-slate-800 pt-4">Recommandations</h2>
+              <div className="space-y-3">
+                <div className="flex gap-3">
+                  <div className="bg-blue-100 p-2 rounded-full h-fit"><FileText className="w-5 h-5 text-blue-600"/></div>
+                  <div>
+                    <h4 className="font-bold text-sm">Audit Comptable</h4>
+                    <p className="text-xs text-slate-600">Analyser chaque facture de maintenance. Si "grosse réparation" &rarr; Compte 23.</p>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <div className="bg-blue-100 p-2 rounded-full h-fit"><Building className="w-5 h-5 text-blue-600"/></div>
+                  <div>
+                    <h4 className="font-bold text-sm">Arbitrage PPI</h4>
+                    <p className="text-xs text-slate-600">Redimensionner les projets rendus insoutenables par la baisse de 1,55 pt de taux.</p>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <div className="bg-blue-100 p-2 rounded-full h-fit"><Database className="w-5 h-5 text-blue-600"/></div>
+                  <div>
+                    <h4 className="font-bold text-sm">Investissement Numérique</h4>
+                    <p className="text-xs text-slate-600">Privilégier l'acquisition de licences (Capex) plutôt que le SaaS (Opex) pour récupérer la TVA.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <h2 className="text-xl font-bold text-slate-800">Synthèse des Paramètres 2026</h2>
+              <div className="grid grid-cols-1 gap-4">
+                <Card className="p-5 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-slate-500 uppercase font-bold">Nouveau Taux</p>
+                    <p className="text-2xl font-bold text-blue-900">14,85 %</p>
+                    <p className="text-xs text-red-500 mt-1">-1,554 pts vs 2024</p>
+                  </div>
+                  <div className="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center">
+                    <TrendingDown className="text-blue-600" />
+                  </div>
+                </Card>
+
+                <Card className="p-5">
+                  <p className="text-xs text-slate-500 uppercase font-bold mb-3">Périmètre de l'Assiette</p>
+                  <ul className="space-y-2 text-sm">
+                    <li className="flex items-center text-green-700">
+                      <CheckCircle className="w-4 h-4 mr-2" /> Investissement (Classe 2)
+                    </li>
+                    <li className="flex items-center text-red-700 opacity-75">
+                      <XCircle className="w-4 h-4 mr-2" /> Entretien Bâtiments (615)
+                    </li>
+                    <li className="flex items-center text-red-700 opacity-75">
+                      <XCircle className="w-4 h-4 mr-2" /> Entretien Voirie & Réseaux
+                    </li>
+                    <li className="flex items-center text-red-700 opacity-75">
+                      <XCircle className="w-4 h-4 mr-2" /> Cloud & SaaS (658)
+                    </li>
+                  </ul>
+                </Card>
+
+                <div className="bg-slate-800 text-slate-300 p-6 rounded-xl text-sm italic">
+                  "La réforme opérée ne relève pas d'une logique technique d'amélioration, mais d'une logique de rendement budgétaire pour l'État."
+                  <div className="mt-2 text-right not-italic text-slate-400 font-bold">- Synthèse du Rapport</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="max-w-7xl mx-auto px-4 py-6 border-t border-slate-200 mt-8 text-center text-slate-400 text-sm">
+        <p>Basé sur le rapport d'analyse financière "FCTVA 2026" - Document généré par IA</p>
+      </footer>
+    </div>
+  );
+}
